@@ -16,6 +16,7 @@ import {
   TIMEZONE,
 } from './config.js';
 import { readEnvFile } from './env.js';
+import { getFreshOAuthToken } from './oauth-token.js';
 import { resolveGroupFolderPath, resolveGroupIpcPath } from './group-folder.js';
 import { logger } from './logger.js';
 import {
@@ -213,14 +214,22 @@ function buildVolumeMounts(
 /**
  * Read allowed secrets from .env for passing to the container via stdin.
  * Secrets are never written to disk or mounted as files.
+ * CLAUDE_CODE_OAUTH_TOKEN is sourced fresh from ~/.claude/.credentials.json
+ * and refreshed automatically when expired.
  */
-function readSecrets(): Record<string, string> {
-  return readEnvFile([
-    'CLAUDE_CODE_OAUTH_TOKEN',
+async function readSecrets(): Promise<Record<string, string>> {
+  const secrets = readEnvFile([
     'ANTHROPIC_API_KEY',
     'ANTHROPIC_BASE_URL',
     'ANTHROPIC_AUTH_TOKEN',
   ]);
+
+  const freshToken = await getFreshOAuthToken();
+  if (freshToken) {
+    secrets['CLAUDE_CODE_OAUTH_TOKEN'] = freshToken;
+  }
+
+  return secrets;
 }
 
 function buildContainerArgs(
@@ -297,6 +306,9 @@ export async function runContainerAgent(
   const logsDir = path.join(groupDir, 'logs');
   fs.mkdirSync(logsDir, { recursive: true });
 
+  // Resolve secrets before entering the Promise so we can await
+  input.secrets = await readSecrets();
+
   return new Promise((resolve) => {
     const container = spawn(CONTAINER_RUNTIME_BIN, containerArgs, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -310,7 +322,6 @@ export async function runContainerAgent(
     let stderrTruncated = false;
 
     // Pass secrets via stdin (never written to disk or mounted as files)
-    input.secrets = readSecrets();
     container.stdin.write(JSON.stringify(input));
     container.stdin.end();
     // Remove secrets from input so they don't appear in logs

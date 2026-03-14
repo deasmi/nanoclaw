@@ -55,6 +55,10 @@ systemctl --user stop nanoclaw
 systemctl --user restart nanoclaw
 ```
 
+## Working Style
+
+**Always present an approach and wait for approval before making code changes.** Research first (read files, search issues, fetch docs), explain the plan, then wait for a go-ahead.
+
 ## Troubleshooting
 
 **WhatsApp not connecting after upgrade:** WhatsApp is now a separate skill, not bundled in core. Run `/add-whatsapp` (or `npx tsx scripts/apply-skill.ts .claude/skills/add-whatsapp && npm run build`) to install it. Existing auth credentials and groups are preserved.
