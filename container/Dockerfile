@@ -52,7 +52,8 @@ RUN npm run build
 RUN mkdir -p /workspace/group /workspace/global /workspace/extra /workspace/ipc/messages /workspace/ipc/tasks /workspace/ipc/input
 
 # Create entrypoint script
-# Secrets are passed via stdin JSON — temp file is deleted immediately after Node reads it
+# Container input (prompt, group info) is passed via stdin JSON.
+# Credentials are injected by the host's credential proxy — never passed here.
 # Follow-up messages arrive via IPC files in /workspace/ipc/input/
 RUN printf '#!/bin/bash\nset -e\ncd /app && npx tsc --incremental --outDir /app/src/.dist --tsBuildInfoFile /app/src/.dist/tsconfig.tsbuildinfo 2>&1 >&2\nrm -f /app/src/.dist/node_modules && ln -s /app/node_modules /app/src/.dist/node_modules\ncat > /tmp/input.json\nnode /app/src/.dist/index.js < /tmp/input.json\n' > /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 
